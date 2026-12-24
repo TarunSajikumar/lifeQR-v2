@@ -1,7 +1,12 @@
 # Proxy API and Socket.IO calls to the Render backend (preserves same-origin HttpOnly cookies)
-/api/*        https://lifeqr-v2-backend.onrender.com/api/:splat        200!
-/socket.io/*  https://lifeqr-v2-backend.onrender.com/socket.io/:splat  200!
+/api/*             https://lifeqr-v2-backend.onrender.com/api/:splat        200!
+/socket.io/*       https://lifeqr-v2-backend.onrender.com/socket.io/:splat  200!
+
+# Route mobile app links/iframes seamlessly to the standalone LifeQR App Netlify site
+/app/*             https://lifeqrapp.netlify.app/:splat                     200
+/app               https://lifeqrapp.netlify.app/                           200
+/patient_app.html  https://lifeqrapp.netlify.app/patient_app.html           200
 
 # Standalone Website Netlify site path routing
-/website/*    /:splat                                                  200
-/e/*          /emergency_access.html                                   200
+/website/*         /:splat                                                  200
+/e/*               /emergency_access.html                                   200
