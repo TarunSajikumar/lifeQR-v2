@@ -326,3 +326,14 @@
   2. `crew-dashboard.js` passed `qrCodeId` instead of `qrId` in `renderPatientDetails()`; `patient-dashboard.js` used undeclared `authorName`; `admin-dashboard.js` referenced legacy `adminSosTableBody`/`sosCount*` and `adminFleetTableBody`/`fleetStat*` instead of `sosTableBody`/`sosKpi*` and `fleetTableBody`/`fleetKpi*`; `hospital_dashboard.html` lacked `'admissions'` in `showDrawerSection()`.
 - **Fix**: Updated both `app/` and `website/` copies of `doctor_dashboard.html`, `js/doctor-dashboard.js`, `js/crew-dashboard.js`, `js/patient-dashboard.js`, `js/admin-dashboard.js`, `hospital_dashboard.html`, `js/emergency-access.js`, and `js/pwa-install.js` to resolve patient photos securely with `/LifeQR.png` fallback, enforce dark Rx inputs (`#0f1015`), define `removeRxRow`/`authorName`/`qrCodeId: qrId`, align Admin SOS/Fleet IDs & 7-column layouts, support `admissions` in Hospital drawer, and add manual QR lookup on `emergency_access.html`.
 - **Status**: Resolved & verified via `node -c` + Chrome QA.
+
+## Issue 038: OpenStreetMap `403 Access blocked` Fallback, Geoapify Free Tile API, and OneSignal v16 Init
+- **Symptom**:
+  1. Direct OpenStreetMap raster tiles (`tile.openstreetmap.org`) returned `403 Access blocked` ("App is not following the tile usage policy of OpenStreetMap") in Chrome during QA, while pre-update CARTO URLs showed `API KEY REQUIRED`.
+  2. OneSignal v16 (`OneSignalSDK.page.js`) threw `Uncaught TypeError: Cannot read properties of undefined (reading 'on')` when initialized via v15 `window.OneSignal.push(...)` in `pwa-install.js`.
+- **Root Cause**: `tile.openstreetmap.org` blocks embedded dashboard requests without compliant tile usage headers, and OneSignal Web SDK v16 requires `window.OneSignalDeferred.push(async (OneSignal) => ...)` instead of v15 `OneSignal.push(...)`.
+- **Fix**:
+  1. Added `mapTileKey: process.env.GEOAPIFY_API_KEY || null` to `GET /api/v1/config` in `backend/server.js`.
+  2. Updated `crew-dashboard.js` and `er-dashboard.js` (`app/` and `website/`) to initialize maps immediately with keyless Esri World Street Map / World Dark Gray Canvas (eliminating both CARTO and OSM `403` errors), and dynamically upgrade to Geoapify (`osm-bright` / `dark-matter-purple-roads`) with automatic Esri fallback whenever `mapTileKey` is returned.
+  3. Migrated `app/js/pwa-install.js` and `website/js/pwa-install.js` to `window.OneSignalDeferred`.
+- **Status**: Code deployed to Netlify & Render (`c9d8b81`); free Geoapify key saved in `backend/.env` (`GEOAPIFY_API_KEY`). Render environment variable (`GEOAPIFY_API_KEY`) pending user sign-in on Render dashboard.
