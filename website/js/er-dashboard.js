@@ -224,11 +224,26 @@ function initERMap() {
   try {
     erMapInstance = L.map('erMap').setView([defaultLat, defaultLng], 12);
     
-    // CartoDB Dark Matter tiles for tactical HUD styling
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap, © CARTO'
+    // Free keyless Esri Dark Gray Canvas tiles with OpenStreetMap fallback
+    const erBaseTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16,
+      attribution: 'Tiles &copy; Esri'
     }).addTo(erMapInstance);
+    const erRefTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16
+    }).addTo(erMapInstance);
+
+    let erFallbackLoaded = false;
+    erBaseTiles.on('tileerror', () => {
+      if (erFallbackLoaded || !erMapInstance) return;
+      erFallbackLoaded = true;
+      erMapInstance.removeLayer(erBaseTiles);
+      erMapInstance.removeLayer(erRefTiles);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(erMapInstance);
+    });
 
     // Hospital ER Marker
     const hospitalIcon = L.divIcon({

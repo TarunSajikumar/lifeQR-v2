@@ -304,3 +304,25 @@
   3. Added step-by-step App Password instructions to `backend/.env`.
   4. Executed browser subagent to log into Google Account, generated official 16-character App Password (`LifeQR`), populated `SMTP_PASS` in `backend/.env`, and verified live connection (`✅ [LifeQR Mailer] Gmail SMTP connected!`) with test email delivery confirmation (`msgId: <...gmail.com>`).
 - **Status**: Resolved.
+
+## Issue 036: CARTO Map Tiles Showing "API KEY REQUIRED" & Stale SOS Distance Badge on Crew Radar
+- **Symptom**: On `CrewAmbulance_dashboard.html` (and `er_dashboard.html`), Leaflet map tiles rendered `"API KEY REQUIRED carto.com/basemaps/apikey"` instead of street maps, and SOS marker distance badges could remain stale (`823.2 KM`) after GPS updated from default corridor coordinates to live coordinates.
+- **Root Cause**:
+  1. `app/js/crew-dashboard.js`, `website/js/crew-dashboard.js`, `app/js/er-dashboard.js`, and `website/js/er-dashboard.js` loaded tiles from `basemaps.cartocdn.com`, which now serves a 2 KB "API KEY REQUIRED" placeholder PNG without an API key.
+  2. `updateAllSosDistances()` updated `item.distKm` in memory without re-rendering existing Leaflet SOS markers via `renderSosBeaconOnMap(item.alert)`.
+- **Fix**:
+  1. Switched Crew tactical radar maps (`app/js/crew-dashboard.js`, `website/js/crew-dashboard.js`) to keyless OpenStreetMap tiles (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) with automatic `tileerror` fallback to Esri World Street Map.
+  2. Switched ER dashboard maps (`app/js/er-dashboard.js`, `website/js/er-dashboard.js`) to keyless Esri World Dark Gray Canvas (`World_Dark_Gray_Base` + `World_Dark_Gray_Reference`) with OpenStreetMap fallback.
+  3. Updated `updateAllSosDistances()` in both `crew-dashboard.js` files to call `renderSosBeaconOnMap(item.alert)` so map distance pills update live whenever crew GPS moves.
+- **Status**: Resolved.
+
+## Issue 037: Broken Doctor `#patPhoto`, White AI Scribe Rx Inputs, and Cross-Portal UI/JS Regressions
+- **Symptom**:
+  1. Doctor Workstation showed broken `#patPhoto` image when loading `RAH-81E49300` and white/invisible `<input>` fields in `#rxMedicationsTableBody` after `AI Scribe -> Populate Form`.
+  2. Clicking `Open Workstation` ignored `#dash1SearchInput`, Dashboard 2 lacked a Logout button, history showed `Invalid Date`, and quick-patient buttons pointed to stale `RAH-D3200470`.
+  3. Crew QR lookup crashed with `ReferenceError: qrCodeId is not defined`; Patient timeline threw `ReferenceError: authorName is not defined`; Admin `SOS COMMAND` & `FLEET & DUTY` tables hung due to ID mismatches; Hospital `Inpatient Admissions` sidebar button opened a blank drawer; `/emergency_access.html` without `?id=` showed dead `"QR Token Not Found"`; `pwa-install.js` loaded invalid `OneSignal.plugin.js`.
+- **Root Cause**:
+  1. `doctorAccess.js` returns `/uploads/photos/...` which `server.js` blocks (404), and `doctor-dashboard.js` lacked `/api/v1/patient/profile/:qrCodeId/photo` resolution + `onerror` fallback; AI Scribe and `addRxRow()` omitted dark Tailwind input/select classes inside dark modals and referenced undefined `removeRxRow`.
+  2. `crew-dashboard.js` passed `qrCodeId` instead of `qrId` in `renderPatientDetails()`; `patient-dashboard.js` used undeclared `authorName`; `admin-dashboard.js` referenced legacy `adminSosTableBody`/`sosCount*` and `adminFleetTableBody`/`fleetStat*` instead of `sosTableBody`/`sosKpi*` and `fleetTableBody`/`fleetKpi*`; `hospital_dashboard.html` lacked `'admissions'` in `showDrawerSection()`.
+- **Fix**: Updated both `app/` and `website/` copies of `doctor_dashboard.html`, `js/doctor-dashboard.js`, `js/crew-dashboard.js`, `js/patient-dashboard.js`, `js/admin-dashboard.js`, `hospital_dashboard.html`, `js/emergency-access.js`, and `js/pwa-install.js` to resolve patient photos securely with `/LifeQR.png` fallback, enforce dark Rx inputs (`#0f1015`), define `removeRxRow`/`authorName`/`qrCodeId: qrId`, align Admin SOS/Fleet IDs & 7-column layouts, support `admissions` in Hospital drawer, and add manual QR lookup on `emergency_access.html`.
+- **Status**: Resolved & verified via `node -c` + Chrome QA.

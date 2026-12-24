@@ -923,6 +923,7 @@ async function loadMedicalHistory() {
       }
 
       const authorRole = h.author ? h.author.role : 'patient';
+      const authorName = (h.author && h.author.name) ? h.author.name : 'Patient';
       const rawDate = h.timestamp || h.date || h.createdAt;
       const dateStr = rawDate && !isNaN(new Date(rawDate).getTime()) 
         ? new Date(rawDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) 

@@ -37,7 +37,7 @@ async function initOneSignal() {
     // 2. Load OneSignal SDK Dynamically
     if (!window.OneSignal) {
       const script = document.createElement('script');
-      script.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignal.plugin.js';
+      script.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
       script.async = true;
       document.head.appendChild(script);
 

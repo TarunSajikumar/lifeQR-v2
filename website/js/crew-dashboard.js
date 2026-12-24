@@ -464,12 +464,22 @@ function initCrewTacticalMap() {
       scrollWheelZoom: false
     }).setView([crewLiveCoords.lat, crewLiveCoords.lng], 14);
 
-    // High-performance CartoDB Voyager tiles (No 403 OSM blocks, high retina support)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20,
-      subdomains: 'abcd',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    // Free keyless OpenStreetMap tiles with automatic Esri World Street Map fallback
+    const primaryTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(tacticalMapInstance);
+
+    let fallbackLoaded = false;
+    primaryTiles.on('tileerror', () => {
+      if (fallbackLoaded || !tacticalMapInstance) return;
+      fallbackLoaded = true;
+      tacticalMapInstance.removeLayer(primaryTiles);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+      }).addTo(tacticalMapInstance);
+    });
 
     // 1. Ambulance Marker (My Unit)
     const ambulanceIcon = L.divIcon({
@@ -866,9 +876,10 @@ window.triggerSosModalById = function(sosId) {
 
 function updateAllSosDistances() {
   const alerts = [];
-  activeSosMarkers.forEach((item, sosId) => {
+  activeSosMarkers.forEach((item) => {
     if (item.alert && item.alert.location) {
       item.distKm = calculateDistanceKm(crewLiveCoords.lat, crewLiveCoords.lng, item.alert.location.lat, item.alert.location.lng);
+      renderSosBeaconOnMap(item.alert);
       alerts.push(item.alert);
     }
   });
@@ -1440,7 +1451,7 @@ function renderPatientDetails() {
       name,
       bloodGroup,
       allergies,
-      qrCodeId,
+      qrCodeId: qrId,
       isLive: true,
       label: loc.label || 'Patient Live Satellite Fix'
     });

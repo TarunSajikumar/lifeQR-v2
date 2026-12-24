@@ -152,14 +152,51 @@ document.addEventListener('DOMContentLoaded', async () => {
     : (urlParams.get('token') || urlParams.get('id'));
 
   if (!token) {
-    if (typeof showToast === 'function') showToast('Invalid Access URL: emergency token missing', 'error');
     document.getElementById('emergencyDetailsCard').innerHTML = `
-      <div class="text-center p-8 border-2 border-[#E11D2E] bg-red-50 text-[#111111]">
-        <span class="material-symbols-outlined text-4xl text-[#E11D2E]">warning</span>
-        <p class="font-black text-lg mt-2 uppercase">QR Token Not Found</p>
-        <p class="text-xs mt-1 font-mono text-[#111111]/70">Scan a registered LifeQR card or emergency badge to view medical records.</p>
+      <div class="p-6 sm:p-8 border-2 border-[#111111] bg-white text-[#111111] shadow-[6px_6px_0px_#111111] space-y-5 max-w-xl mx-auto">
+        <div class="flex items-center gap-3 pb-4 border-b-2 border-[#111111]">
+          <div class="w-11 h-11 bg-[#E11D2E] text-white flex items-center justify-center border-2 border-[#111111] flex-shrink-0">
+            <span class="material-symbols-outlined text-2xl">qr_code_scanner</span>
+          </div>
+          <div>
+            <h2 class="font-black text-base sm:text-lg uppercase tracking-tight">Emergency Responder QR Lookup</h2>
+            <p class="text-[11px] font-mono text-[#111111]/70">Enter a patient LifeQR ID or token to retrieve instant critical triage records.</p>
+          </div>
+        </div>
+        <form id="manualEmergencyLookupForm" class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            id="manualEmergencyQrInput"
+            placeholder="Enter Patient QR ID (e.g. RAH-81E49300)"
+            required
+            class="flex-1 bg-[#f9fafb] border-2 border-[#111111] px-3.5 py-2.5 text-sm font-mono font-bold text-[#111111] uppercase focus:outline-none focus:border-[#E11D2E]"
+          />
+          <button type="submit" class="bg-[#E11D2E] hover:bg-[#c21626] text-white font-mono font-bold text-xs uppercase tracking-wider px-5 py-2.5 border-2 border-[#111111] shadow-[3px_3px_0px_#111111] flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-sm">search</span>
+            <span>Access Triage Card</span>
+          </button>
+        </form>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] font-mono text-[#111111]/70">
+          <span>Active record example: <button type="button" onclick="window.location.href='emergency_access.html?id=RAH-81E49300'" class="underline font-bold text-[#E11D2E] hover:text-[#111111]">RAH-81E49300</button></span>
+          <a href="CrewAmbulance_dashboard.html" class="font-bold text-[#111111] hover:text-[#E11D2E] underline">Open Crew Dispatch HUD &rarr;</a>
+        </div>
       </div>
     `;
+    const lookupForm = document.getElementById('manualEmergencyLookupForm');
+    if (lookupForm) {
+      lookupForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        let val = (document.getElementById('manualEmergencyQrInput')?.value || '').trim();
+        if (!val) return;
+        try {
+          if (val.startsWith('http://') || val.startsWith('https://')) {
+            const parsed = new URL(val);
+            val = parsed.searchParams.get('id') || parsed.searchParams.get('token') || parsed.pathname.split('/').filter(Boolean).pop() || val;
+          }
+        } catch (_) {}
+        window.location.href = `emergency_access.html?id=${encodeURIComponent(val)}`;
+      });
+    }
     return;
   }
 

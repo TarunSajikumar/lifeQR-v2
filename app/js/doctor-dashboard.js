@@ -143,11 +143,11 @@ async function loadAuthorizedPatients() {
         searchPatient();
       };
       
-      const photo = p.profilePhoto || 'https://www.w3schools.com/howto/img_avatar.png';
+      const photo = resolveDoctorPatientPhoto(p.profilePhoto, p.qrCodeId);
       card.innerHTML = `
         <div class="flex items-center gap-3">
           <div class="relative w-10 h-10 border-2 border-[#111111] flex-shrink-0">
-            <img src="${photo}" class="w-full h-full object-cover">
+            <img src="${photo}" onerror="this.onerror=null; this.src='/LifeQR.png';" class="w-full h-full object-cover">
           </div>
           <div>
             <p class="text-xs font-black text-[#111111] uppercase tracking-tight group-hover:text-[#E11D2E] transition-colors">${p.name}</p>
@@ -168,12 +168,28 @@ async function loadAuthorizedPatients() {
   }
 }
 
+function resolveDoctorPatientPhoto(rawPhoto, qrId) {
+  if (rawPhoto && !rawPhoto.startsWith('/uploads')) {
+    return rawPhoto;
+  }
+  if (qrId && qrId !== 'N/A') {
+    const rel = `/patient/profile/${encodeURIComponent(qrId)}/photo`;
+    return window.getApiUrl ? window.getApiUrl(rel) : `/api/v1${rel}`;
+  }
+  return '/LifeQR.png';
+}
+
+window.removeRxRow = function(btn) {
+  const row = btn && btn.closest ? btn.closest('tr') : null;
+  if (row) row.remove();
+};
+
 // Search or scan patient QR ID
 window.searchPatient = async function() {
   const qrIdInput = document.getElementById('patientQrId');
   let qrId = qrIdInput ? qrIdInput.value.trim() : '';
   if (!qrId) {
-    showToast('Please enter a patient QR Code ID (e.g. RAH-D3200470)', 'warning');
+    showToast('Please enter a patient QR Code ID (e.g. RAH-81E49300)', 'warning');
     return;
   }
 
@@ -265,7 +281,11 @@ function renderPatientDetails() {
 
   const photoEl = document.getElementById('patPhoto');
   if (photoEl) {
-    photoEl.src = activePatient.profilePhoto || 'https://www.w3schools.com/howto/img_avatar.png';
+    photoEl.onerror = function() {
+      this.onerror = null;
+      this.src = '/LifeQR.png';
+    };
+    photoEl.src = resolveDoctorPatientPhoto(activePatient.profilePhoto, activePatient.qrCodeId);
   }
 
   // Emergency Triage Matrix elements
@@ -393,7 +413,10 @@ async function loadPatientMedicalHistory(qrCodeId) {
 
       const authorRole = h.author ? h.author.role : 'clinician';
       const authorName = h.author ? h.author.name : 'Doctor';
-      const dateStr = new Date(h.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const rawDate = h.timestamp || h.date || h.createdAt;
+      const dateStr = rawDate && !isNaN(new Date(rawDate).getTime())
+        ? new Date(rawDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        : 'Recent';
 
       item.innerHTML = `
         <!-- Vertical connecting line -->
@@ -954,17 +977,18 @@ window.submitAiScribe = async function() {
         rxTbody.innerHTML = ''; // reset table with structured prescriptions
         note.prescriptions.forEach((rx, i) => {
           const row = document.createElement('tr');
-          row.className = 'border-b border-[#111111]/10 font-sans text-xs';
+          row.className = 'border-b border-white/5 font-sans text-xs';
           row.id = `rxRow_${i}`;
+          const safeRx = String(rx || '').replace(/"/g, '&quot;');
           row.innerHTML = `
             <td class="p-2">
-              <input type="text" class="rx-med-name w-full p-1.5 font-bold" value="${rx}" required>
+              <input type="text" class="rx-med-name w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-bold focus:outline-none focus:border-[#E11D2E]" value="${safeRx}" required>
             </td>
             <td class="p-2">
-              <input type="text" class="rx-med-dosage w-full p-1.5 font-mono" value="As Directed">
+              <input type="text" class="rx-med-dosage w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-mono focus:outline-none focus:border-[#E11D2E]" value="As Directed">
             </td>
             <td class="p-2">
-              <select class="rx-med-freq w-full p-1.5 font-mono font-bold">
+              <select class="rx-med-freq w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-mono font-bold focus:outline-none focus:border-[#E11D2E]">
                 <option value="1-0-1" selected>1-0-1 (Twice daily)</option>
                 <option value="1-1-1">1-1-1 (Thrice daily)</option>
                 <option value="1-0-0">1-0-0 (Morning)</option>
@@ -972,13 +996,13 @@ window.submitAiScribe = async function() {
               </select>
             </td>
             <td class="p-2">
-              <input type="text" class="rx-med-duration w-full p-1.5 font-mono" value="5 Days">
+              <input type="text" class="rx-med-duration w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-mono focus:outline-none focus:border-[#E11D2E]" value="5 Days">
             </td>
             <td class="p-2">
-              <input type="text" class="rx-med-instructions w-full p-1.5" value="Post meals">
+              <input type="text" class="rx-med-instructions w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white focus:outline-none focus:border-[#E11D2E]" value="Post meals">
             </td>
             <td class="p-2 text-right">
-              <button type="button" onclick="removeRxRow(this)" class="text-gray-400 hover:text-[#E11D2E] p-1 font-bold">✕</button>
+              <button type="button" onclick="removeRxRow(this)" class="text-rose-400 hover:text-[#E11D2E] p-1 font-bold" title="Remove Medication">&times;</button>
             </td>
           `;
           rxTbody.appendChild(row);
@@ -1657,16 +1681,19 @@ window.addRxRow = function(name = '', dosage = '500mg', freq = '1-0-1', duration
   const rowId = `rxRow_${rxRowCounter++}`;
   const tr = document.createElement('tr');
   tr.id = rowId;
-  tr.className = 'border-b border-[#111111]/10 font-sans text-xs';
+  tr.className = 'border-b border-white/5 font-sans text-xs';
+  const safeName = String(name || '').replace(/"/g, '&quot;');
+  const safeDosage = String(dosage || '').replace(/"/g, '&quot;');
+  const safeDuration = String(duration || '').replace(/"/g, '&quot;');
   tr.innerHTML = `
     <td class="p-2">
-      <input type="text" class="rx-med-name w-full p-1.5 font-bold" placeholder="e.g. Amoxicillin / Paracetamol" value="${name}" required>
+      <input type="text" class="rx-med-name w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-bold focus:outline-none focus:border-[#E11D2E]" placeholder="e.g. Amoxicillin / Paracetamol" value="${safeName}" required>
     </td>
     <td class="p-2">
-      <input type="text" class="rx-med-dosage w-full p-1.5 font-mono" placeholder="500mg" value="${dosage}">
+      <input type="text" class="rx-med-dosage w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-mono focus:outline-none focus:border-[#E11D2E]" placeholder="500mg" value="${safeDosage}">
     </td>
     <td class="p-2">
-      <select class="rx-med-freq w-full p-1.5 font-mono font-bold">
+      <select class="rx-med-freq w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-mono font-bold focus:outline-none focus:border-[#E11D2E]">
         <option value="1-0-1" ${freq === '1-0-1' ? 'selected' : ''}>1-0-1 (Twice daily)</option>
         <option value="1-1-1" ${freq === '1-1-1' ? 'selected' : ''}>1-1-1 (Thrice daily)</option>
         <option value="1-0-0" ${freq === '1-0-0' ? 'selected' : ''}>1-0-0 (Morning only)</option>
@@ -1675,10 +1702,10 @@ window.addRxRow = function(name = '', dosage = '500mg', freq = '1-0-1', duration
       </select>
     </td>
     <td class="p-2">
-      <input type="text" class="rx-med-duration w-full p-1.5 font-mono" placeholder="5 Days" value="${duration}">
+      <input type="text" class="rx-med-duration w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-mono focus:outline-none focus:border-[#E11D2E]" placeholder="5 Days" value="${safeDuration}">
     </td>
     <td class="p-2">
-      <select class="rx-med-instructions w-full p-1.5 font-sans">
+      <select class="rx-med-instructions w-full bg-[#0f1015] p-1.5 rounded-lg border border-white/10 text-white font-sans focus:outline-none focus:border-[#E11D2E]">
         <option value="After Food" ${instructions === 'After Food' ? 'selected' : ''}>After Food</option>
         <option value="Before Food" ${instructions === 'Before Food' ? 'selected' : ''}>Before Food</option>
         <option value="With Milk" ${instructions === 'With Milk' ? 'selected' : ''}>With Milk</option>
@@ -1686,7 +1713,7 @@ window.addRxRow = function(name = '', dosage = '500mg', freq = '1-0-1', duration
       </select>
     </td>
     <td class="p-2 text-right">
-      <button type="button" onclick="document.getElementById('${rowId}').remove()" class="text-rose-600 hover:text-rose-800 font-bold px-2 py-1"><span class="material-symbols-outlined text-sm">delete</span></button>
+      <button type="button" onclick="document.getElementById('${rowId}').remove()" class="text-rose-400 hover:text-[#E11D2E] font-bold px-2 py-1" title="Remove Medication"><span class="material-symbols-outlined text-sm">delete</span></button>
     </td>
   `;
   tbody.appendChild(tr);

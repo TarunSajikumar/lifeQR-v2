@@ -2739,7 +2739,7 @@ window.adminDeleteUserFromModal = function() {
 };
 
 window.loadAdminSosIncidents = async function() {
-  const tbody = document.getElementById('adminSosTableBody');
+  const tbody = document.getElementById('adminSosTableBody') || document.getElementById('sosTableBody');
   if (!tbody) return;
   tbody.innerHTML = `<tr><td colspan="7" class="text-center p-6 font-mono text-xs text-gray-500"><span class="material-symbols-outlined text-lg animate-spin text-[#E11D2E] inline align-middle mr-2">refresh</span>Connecting to city-wide SOS beacons...</td></tr>`;
 
@@ -2751,10 +2751,14 @@ window.loadAdminSosIncidents = async function() {
     const alerts = data.alerts || [];
     const counts = data.counts || { active: 0, dispatched: 0, resolved: 0, total: 0 };
 
-    if (document.getElementById('sosCountActive')) document.getElementById('sosCountActive').textContent = counts.active;
-    if (document.getElementById('sosCountEnRoute')) document.getElementById('sosCountEnRoute').textContent = counts.dispatched;
-    if (document.getElementById('sosCountResolved')) document.getElementById('sosCountResolved').textContent = counts.resolved;
-    if (document.getElementById('sosCountTotal')) document.getElementById('sosCountTotal').textContent = counts.total;
+    const setStat = (ids, val) => ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    });
+    setStat(['sosCountActive', 'sosKpiActive'], counts.active ?? 0);
+    setStat(['sosCountEnRoute', 'sosKpiDispatched'], counts.dispatched ?? 0);
+    setStat(['sosCountResolved', 'sosKpiResolved'], counts.resolved ?? 0);
+    setStat(['sosCountTotal', 'sosKpiTotal'], counts.total ?? alerts.length);
 
     if (alerts.length === 0) {
       tbody.innerHTML = `<tr><td colspan="7" class="text-center p-8 font-mono text-xs text-gray-500 uppercase font-bold">Zero active or past emergency distress beacons on file.</td></tr>`;
@@ -2784,14 +2788,14 @@ window.loadAdminSosIncidents = async function() {
             <strong class="text-xs uppercase text-[#111111] block">${escapeHtml(a.patientName || 'Emergency Patient')}</strong>
             <span class="font-mono text-[10px] text-[#E11D2E] font-bold">${a.qrCodeId ? `QR: ${a.qrCodeId}` : ''}</span>
           </td>
-          <td class="p-3 font-mono text-xs">
-            <div>${new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-            <div class="text-gray-400 text-[10px]">${timeStr}</div>
-          </td>
           <td class="p-3">${locStr}</td>
           <td class="p-3">${statusBadge}</td>
           <td class="p-3 font-mono text-[11px]">
             ${a.assignedCrew ? `<strong class="text-emerald-800">${escapeHtml(a.assignedCrew.vehicleNumber || 'Assigned Crew')}</strong>` : '<span class="text-gray-400">Unassigned</span>'}
+          </td>
+          <td class="p-3 font-mono text-xs">
+            <div>${new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+            <div class="text-gray-400 text-[10px]">${timeStr}</div>
           </td>
           <td class="p-3 text-right">
             <div class="flex items-center justify-end gap-1 font-mono">
@@ -2861,9 +2865,9 @@ window.adminDeleteSos = async function(sosId) {
 };
 
 window.loadAdminFleet = async function() {
-  const tbody = document.getElementById('adminFleetTableBody');
+  const tbody = document.getElementById('adminFleetTableBody') || document.getElementById('fleetTableBody');
   if (!tbody) return;
-  tbody.innerHTML = `<tr><td colspan="6" class="text-center p-6 font-mono text-xs text-gray-500"><span class="material-symbols-outlined text-lg animate-spin text-[#E11D2E] inline align-middle mr-2">refresh</span>Retrieving fleet tactical positions...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="7" class="text-center p-6 font-mono text-xs text-gray-500"><span class="material-symbols-outlined text-lg animate-spin text-[#E11D2E] inline align-middle mr-2">refresh</span>Retrieving fleet tactical positions...</td></tr>`;
 
   try {
     const res = await fetch('/api/v1/admin/crew/fleet', { credentials: 'include' });
@@ -2873,16 +2877,20 @@ window.loadAdminFleet = async function() {
     const fleet = data.fleet || [];
     const counts = data.counts || { total: 0, onDuty: 0, offDuty: 0 };
 
-    if (document.getElementById('fleetStatOnDuty')) document.getElementById('fleetStatOnDuty').textContent = counts.onDuty;
-    if (document.getElementById('fleetStatOffDuty')) document.getElementById('fleetStatOffDuty').textContent = counts.offDuty;
-    if (document.getElementById('fleetStatTotal')) document.getElementById('fleetStatTotal').textContent = counts.total;
+    const setFleetStat = (ids, val) => ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    });
+    setFleetStat(['fleetStatOnDuty', 'fleetKpiOnDuty'], counts.onDuty ?? 0);
+    setFleetStat(['fleetStatOffDuty', 'fleetKpiOffDuty'], counts.offDuty ?? 0);
+    setFleetStat(['fleetStatTotal', 'fleetKpiTotal'], counts.total ?? fleet.length);
 
     if (fleet.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center p-8 font-mono text-xs text-gray-500 uppercase font-bold">No ambulance crew units registered in the system.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center p-8 font-mono text-xs text-gray-500 uppercase font-bold">No ambulance crew units registered in the system.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = fleet.map(c => {
+    tbody.innerHTML = fleet.map((c, idx) => {
       const isOnDuty = c.dutyStatus === 'on_duty';
       const dutyBadge = isOnDuty
         ? '<span class="px-2 py-0.5 border border-emerald-600 bg-emerald-50 text-emerald-800 font-mono text-[10px] font-bold uppercase">● ON-DUTY</span>'
@@ -2895,6 +2903,7 @@ window.loadAdminFleet = async function() {
 
       return `
         <tr class="border-b border-[#111111]/10 hover:bg-[#f9fafb] font-sans text-xs">
+          <td class="p-3 font-mono text-[#111111]/60 font-bold">${idx + 1}</td>
           <td class="p-3">
             <strong class="text-xs uppercase text-[#E11D2E] font-mono block">${escapeHtml(c.vehicleNumber || 'Unassigned')}</strong>
             <span class="text-gray-600 text-[11px]">${escapeHtml(c.crewType || 'ambulance')}</span>
@@ -2904,8 +2913,8 @@ window.loadAdminFleet = async function() {
             <span class="text-[10px] font-mono text-gray-500">${escapeHtml(c.crewEmail || '')}</span>
           </td>
           <td class="p-3 font-mono text-xs text-gray-700">${escapeHtml(c.station || 'Central Station')}</td>
-          <td class="p-3">${gpsStr}</td>
           <td class="p-3">${dutyBadge}</td>
+          <td class="p-3">${gpsStr}</td>
           <td class="p-3 text-right font-mono">
             <button onclick="adminToggleCrewDuty('${c.crewId}', '${isOnDuty ? 'off_duty' : 'on_duty'}')" class="${isOnDuty ? 'btn-secondary text-amber-800 hover:bg-amber-100' : 'btn-primary text-white'} px-3 py-1 text-[10px] uppercase font-bold tracking-wider">
               ${isOnDuty ? 'Force Off-Duty' : 'Force On-Duty'}
@@ -2916,7 +2925,7 @@ window.loadAdminFleet = async function() {
     }).join('');
 
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-[#E11D2E] font-mono">Fleet load error: ${err.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-xs text-[#E11D2E] font-mono">Fleet load error: ${err.message}</td></tr>`;
   }
 };
 

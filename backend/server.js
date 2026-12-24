@@ -244,6 +244,8 @@ const startServer = async () => {
 
     // Integrate Socket.IO with server instance
     const io = socketIo(server, {
+      pingInterval: 15000,
+      pingTimeout: 20000,
       cors: {
         origin: (origin, callback) => { callback(null, true); },
         credentials: true
