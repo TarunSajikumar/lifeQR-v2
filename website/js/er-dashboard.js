@@ -224,7 +224,7 @@ function initERMap() {
   try {
     erMapInstance = L.map('erMap').setView([defaultLat, defaultLng], 12);
     
-    // Free keyless Esri Dark Gray Canvas tiles with OpenStreetMap fallback
+    // Load free Esri Dark Gray Canvas immediately and upgrade to Geoapify Dark Matter if configured
     const erBaseTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 16,
       attribution: 'Tiles &copy; Esri'
@@ -233,17 +233,27 @@ function initERMap() {
       maxZoom: 16
     }).addTo(erMapInstance);
 
-    let erFallbackLoaded = false;
-    erBaseTiles.on('tileerror', () => {
-      if (erFallbackLoaded || !erMapInstance) return;
-      erFallbackLoaded = true;
-      erMapInstance.removeLayer(erBaseTiles);
-      erMapInstance.removeLayer(erRefTiles);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(erMapInstance);
-    });
+    (async () => {
+      try {
+        const cfgUrl = window.getApiUrl ? window.getApiUrl('/config') : '/api/v1/config';
+        const res = await fetch(cfgUrl, { credentials: 'include' });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (cfg && cfg.mapTileKey && erMapInstance) {
+          const geoDark = L.tileLayer(
+            `https://maps.geoapify.com/v1/tile/dark-matter-purple-roads/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(cfg.mapTileKey)}`,
+            { maxZoom: 20, attribution: 'Powered by Geoapify | &copy; OpenStreetMap' }
+          );
+          let geoDarkFailed = false;
+          geoDark.on('tileerror', () => {
+            if (geoDarkFailed || !erMapInstance) return;
+            geoDarkFailed = true;
+            try { erMapInstance.removeLayer(geoDark); } catch (_) {}
+          });
+          geoDark.addTo(erMapInstance);
+        }
+      } catch (_) {}
+    })();
 
     // Hospital ER Marker
     const hospitalIcon = L.divIcon({

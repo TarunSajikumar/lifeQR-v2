@@ -145,10 +145,11 @@ app.use("/api/v1/doctor-decision-tree", doctorDecisionTreeRoutes);
 app.use("/api/v1/hospitals", hospitalRoutes);
 app.use("/api/v1/help-tickets", helpTicketsRoutes);
 
-// Public configuration endpoint for frontend (OneSignal, etc)
+// Public configuration endpoint for frontend (OneSignal, Map Tiles, etc)
 app.get("/api/v1/config", (req, res) => {
   res.json({
     oneSignalAppId: process.env.ONESIGNAL_APP_ID || null,
+    mapTileKey: process.env.GEOAPIFY_API_KEY || null,
     environment: process.env.NODE_ENV || 'development'
   });
 });

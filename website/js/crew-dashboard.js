@@ -464,22 +464,34 @@ function initCrewTacticalMap() {
       scrollWheelZoom: false
     }).setView([crewLiveCoords.lat, crewLiveCoords.lng], 14);
 
-    // Free keyless OpenStreetMap tiles with automatic Esri World Street Map fallback
-    const primaryTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Load free Esri World Street Map immediately (avoids CARTO API key / OSM 403 blocks) and upgrade to Geoapify if configured
+    const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      attribution: 'Tiles &copy; Esri'
     }).addTo(tacticalMapInstance);
 
-    let fallbackLoaded = false;
-    primaryTiles.on('tileerror', () => {
-      if (fallbackLoaded || !tacticalMapInstance) return;
-      fallbackLoaded = true;
-      tacticalMapInstance.removeLayer(primaryTiles);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Tiles &copy; Esri'
-      }).addTo(tacticalMapInstance);
-    });
+    (async () => {
+      try {
+        const cfgUrl = window.getApiUrl ? window.getApiUrl('/config') : '/api/v1/config';
+        const res = await fetch(cfgUrl, { credentials: 'include' });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (cfg && cfg.mapTileKey && tacticalMapInstance) {
+          const geoTiles = L.tileLayer(
+            `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(cfg.mapTileKey)}`,
+            { maxZoom: 20, attribution: 'Powered by Geoapify | &copy; OpenStreetMap' }
+          );
+          let geoFailed = false;
+          geoTiles.on('tileerror', () => {
+            if (geoFailed || !tacticalMapInstance) return;
+            geoFailed = true;
+            try { tacticalMapInstance.removeLayer(geoTiles); } catch (_) {}
+            if (!tacticalMapInstance.hasLayer(esriStreet)) esriStreet.addTo(tacticalMapInstance);
+          });
+          geoTiles.addTo(tacticalMapInstance);
+        }
+      } catch (_) {}
+    })();
 
     // 1. Ambulance Marker (My Unit)
     const ambulanceIcon = L.divIcon({

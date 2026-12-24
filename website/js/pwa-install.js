@@ -34,43 +34,31 @@ async function initOneSignal() {
       return;
     }
 
-    // 2. Load OneSignal SDK Dynamically
-    if (!window.OneSignal) {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
-      script.async = true;
-      document.head.appendChild(script);
-
-      script.onload = () => {
-        window.OneSignal = window.OneSignal || [];
-        OneSignal.push(function() {
-          OneSignal.init({
+    // 2. Load OneSignal v16 SDK Dynamically
+    if (!window.__lifeqrOneSignalLoaded) {
+      window.__lifeqrOneSignalLoaded = true;
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          await OneSignal.init({
             appId: config.oneSignalAppId,
-            safari_web_id: "web.onesignal.auto.19837f68-963d-4c3e-8c3e-8c3e8c3e8c3e", // Standard placeholder
             notifyButton: {
               enable: true,
               size: 'small',
               theme: 'dark',
-              position: 'bottom-left',
-              text: {
-                'tip.state.unsubscribed': 'Click to receive emergency SOS alerts',
-                'tip.state.subscribed': "You're subscribed to SOS alerts",
-                'tip.state.blocked': "You've blocked SOS alerts",
-                'message.prenotify': 'Click to subscribe to emergency SOS alerts',
-                'message.action.subscribed': "Thanks for subscribing!",
-                'message.action.resubscribed': "You're back! Ready for emergency alerts.",
-                'message.action.unsubscribed': "You won't receive SOS alerts anymore.",
-                'dialog.main.title': 'LifeQR Emergency Alerts',
-                'dialog.main.button.subscribe': 'SUBSCRIBE',
-                'dialog.main.button.unsubscribe': 'UNSUBSCRIBE',
-                'dialog.blocked.title': 'Unblock SOS Alerts',
-                'dialog.blocked.message': "Follow these instructions to allow notifications:"
-              }
+              position: 'bottom-left'
             },
-            allowLocalhostAsSecureOrigin: true,
+            allowLocalhostAsSecureOrigin: true
           });
-        });
-      };
+        } catch (osErr) {
+          console.warn('OneSignal init notice:', osErr?.message || osErr);
+        }
+      });
+
+      const script = document.createElement('script');
+      script.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+      script.async = true;
+      document.head.appendChild(script);
     }
   } catch (err) {
     console.error('Failed to initialize OneSignal:', err);
